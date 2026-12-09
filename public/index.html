@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gym Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .tab { color: #57534e; }
+    .tab.active { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+    .btn { font-size: .8rem; padding: .4rem .7rem; border-radius: .5rem; border: 1px solid #d6d3d1; background: #fff; }
+    .btn:hover { background: #f5f5f4; }
+    .input { width: 100%; border: 1px solid #d6d3d1; border-radius: .5rem; padding: .5rem .7rem; margin-top: .25rem; }
+    .input:focus { outline: 2px solid #059669; outline-offset: 1px; }
+    .label { font-size: .85rem; color: #57534e; display: block; }
+  </style>
+</head>
+<body class="bg-stone-100 text-stone-800 min-h-screen font-sans">
+
+<header class="bg-white border-b border-stone-200">
+  <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+    <h1 id="gymName" class="text-xl font-semibold tracking-tight">Gym Admin</h1>
+    <nav class="flex gap-1 bg-stone-100 rounded-lg p-1 text-sm">
+      <button id="tab-members" class="tab active px-3 py-1.5 rounded-md" onclick="showTab('members')">Members</button>
+      <button id="tab-leads" class="tab px-3 py-1.5 rounded-md" onclick="showTab('leads')">Leads</button>
+      <button id="tab-settings" class="tab px-3 py-1.5 rounded-md" onclick="showTab('settings')">Settings</button>
+    </nav>
+  </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 py-6">
+
+  <!-- MEMBERS -->
+  <section id="view-members">
+    <div id="metrics" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"></div>
+
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="font-semibold">Members</h2>
+      <button onclick="openModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded-lg">+ Add member</button>
+    </div>
+    <div class="bg-white rounded-xl border border-stone-200 overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-left text-stone-500 bg-stone-50">
+          <tr>
+            <th class="px-4 py-3">Name</th>
+            <th class="px-4 py-3">Phone</th>
+            <th class="px-4 py-3">Expiry</th>
+            <th class="px-4 py-3">Last visit</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="memberRows"></tbody>
+      </table>
+      <p id="memberEmpty" class="hidden p-6 text-center text-stone-500 text-sm">No members yet. Click “Add member” to start.</p>
+    </div>
+  </section>
+
+  <!-- LEADS -->
+  <section id="view-leads" class="hidden">
+    <h2 class="font-semibold mb-3">Leads from WhatsApp</h2>
+    <div class="bg-white rounded-xl border border-stone-200 overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-left text-stone-500 bg-stone-50">
+          <tr>
+            <th class="px-4 py-3">Name</th>
+            <th class="px-4 py-3">Phone</th>
+            <th class="px-4 py-3">Goal</th>
+            <th class="px-4 py-3">Trial slot</th>
+            <th class="px-4 py-3">Last message</th>
+            <th class="px-4 py-3">Stage</th>
+          </tr>
+        </thead>
+        <tbody id="leadRows"></tbody>
+      </table>
+      <p id="leadEmpty" class="hidden p-6 text-center text-stone-500 text-sm">No leads yet. Leads appear when someone messages your WhatsApp number.</p>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" class="hidden">
+    <form id="settingsForm" class="bg-white rounded-xl border border-stone-200 p-6 max-w-2xl grid gap-4 md:grid-cols-2">
+      <label class="md:col-span-2"><span class="label">Gym name</span><input class="input" name="gymName" required></label>
+      <label class="md:col-span-2"><span class="label">UPI payment link</span><input class="input" name="upiLink" required></label>
+      <label><span class="label">Monthly fee (₹)</span><input type="number" class="input" name="monthly" min="0" required></label>
+      <label><span class="label">Quarterly fee (₹)</span><input type="number" class="input" name="quarterly" min="0" required></label>
+      <label><span class="label">Half-yearly fee (₹)</span><input type="number" class="input" name="halfYearly" min="0" required></label>
+      <label><span class="label">Annual fee (₹)</span><input type="number" class="input" name="annual" min="0" required></label>
+      <label><span class="label">Comeback discount (%)</span><input type="number" class="input" name="discountPercent" min="0" max="100" required></label>
+      <label><span class="label">Free trial slots (comma separated)</span><input class="input" name="trialSlots" required></label>
+      <div class="md:col-span-2 flex justify-end">
+        <button class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-5 py-2 rounded-lg">Save settings</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<!-- ADD / EDIT MEMBER MODAL -->
+<div id="modal" class="hidden fixed inset-0 bg-stone-900/40 flex items-center justify-center p-4 z-50">
+  <form id="memberForm" class="bg-white rounded-xl p-6 w-full max-w-md grid gap-3">
+    <h3 id="modalTitle" class="font-semibold text-lg">Add member</h3>
+    <input type="hidden" name="id">
+    <label><span class="label">Name</span><input class="input" name="name" required></label>
+    <label><span class="label">Phone number (with country code or 10 digits)</span><input class="input" name="phone" required></label>
+    <div class="grid grid-cols-2 gap-3">
+      <label><span class="label">Plan expiry date</span><input type="date" class="input" name="expiry"></label>
+      <label><span class="label">Last visit date</span><input type="date" class="input" name="lastVisit"></label>
+    </div>
+    <label><span class="label">Status</span>
+      <select class="input" name="status">
+        <option value="active">Active</option>
+        <option value="paused">Paused (no reminders)</option>
+        <option value="left">Left (no reminders)</option>
+      </select>
+    </label>
+    <div class="flex justify-end gap-2 mt-2">
+      <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+      <button class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded-lg">Save member</button>
+    </div>
+  </form>
+</div>
+
+<div id="toast" class="hidden fixed bottom-4 right-4 px-4 py-3 rounded-lg text-white text-sm shadow-lg z-50"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let members = [];
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json' },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || res.statusText);
+  return json;
+}
+
+function toast(msg, ok = true) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = `fixed bottom-4 right-4 px-4 py-3 rounded-lg text-white text-sm shadow-lg z-50 ${ok ? 'bg-stone-800' : 'bg-red-600'}`;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.add('hidden'), 3500);
+}
+
+function showTab(name) {
+  for (const t of ['members', 'leads', 'settings']) {
+    $(`#view-${t}`).classList.toggle('hidden', t !== name);
+    $(`#tab-${t}`).classList.toggle('active', t === name);
+  }
+  if (name === 'members') loadMembers();
+  if (name === 'leads') loadLeads();
+  if (name === 'settings') loadSettings();
+}
+
+async function loadMetrics() {
+  const m = await api('/api/metrics');
+  const cards = [
+    ['Active members', m.active, 'text-emerald-700'],
+    ['Expiring in 3 days', m.expiringIn3Days, 'text-amber-600'],
+    ['Expired members', m.expired, 'text-red-600'],
+    ['New leads', m.newLeads, 'text-sky-700'],
+  ];
+  $('#metrics').innerHTML = cards.map(([label, value, color]) => `
+    <div class="bg-white rounded-xl border border-stone-200 p-4">
+      <p class="text-sm text-stone-500">${label}</p>
+      <p class="text-3xl font-semibold mt-1 ${color}">${value}</p>
+    </div>`).join('');
+}
+
+function statusBadge(m) {
+  if (m.status === 'paused') return '<span class="px-2 py-0.5 rounded-full text-xs bg-stone-200 text-stone-700">Paused</span>';
+  if (m.status === 'left') return '<span class="px-2 py-0.5 rounded-full text-xs bg-stone-200 text-stone-700">Left</span>';
+  const map = {
+    active: ['bg-emerald-100 text-emerald-800', 'Active'],
+    expiring: ['bg-amber-100 text-amber-800', 'Expiring soon'],
+    expired: ['bg-red-100 text-red-800', 'Expired'],
+    none: ['bg-stone-100 text-stone-600', 'No plan date'],
+  };
+  const [cls, label] = map[m.expiryState];
+  return `<span class="px-2 py-0.5 rounded-full text-xs ${cls}">${label}</span>`;
+}
+
+async function loadMembers() {
+  members = await api('/api/members');
+  $('#memberEmpty').classList.toggle('hidden', members.length > 0);
+  $('#memberRows').innerHTML = members.map((m) => `
+    <tr class="border-t border-stone-100">
+      <td class="px-4 py-3 font-medium">${esc(m.name)}</td>
+      <td class="px-4 py-3">${esc(m.phone)}</td>
+      <td class="px-4 py-3">${esc(m.expiry || '—')}</td>
+      <td class="px-4 py-3">${esc(m.lastVisit || '—')}</td>
+      <td class="px-4 py-3">${statusBadge(m)}</td>
+      <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+        <button class="btn text-emerald-700 font-medium" onclick="remind('${m.id}')">Send reminder</button>
+        <button class="btn" onclick="openModal('${m.id}')">Edit</button>
+        <button class="btn text-red-600" onclick="removeMember('${m.id}')">Delete</button>
+      </td>
+    </tr>`).join('');
+  loadMetrics();
+}
+
+function openModal(id) {
+  const form = $('#memberForm');
+  form.reset();
+  $('#modalTitle').textContent = id ? 'Edit member' : 'Add member';
+  if (id) {
+    const m = members.find((x) => x.id === id);
+    for (const k of ['id', 'name', 'phone', 'expiry', 'lastVisit', 'status']) form.elements[k].value = m[k] || '';
+  } else {
+    form.elements.status.value = 'active';
+  }
+  $('#modal').classList.remove('hidden');
+}
+function closeModal() { $('#modal').classList.add('hidden'); }
+
+$('#memberForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const body = {
+    name: f.name.value, phone: f.phone.value, expiry: f.expiry.value || null,
+    lastVisit: f.lastVisit.value || null, status: f.status.value,
+  };
+  try {
+    if (f.id.value) await api(`/api/members/${f.id.value}`, { method: 'PUT', body });
+    else await api('/api/members', { method: 'POST', body });
+    closeModal();
+    toast('Member saved');
+    loadMembers();
+  } catch (err) { toast(err.message, false); }
+});
+
+async function remind(id) {
+  try {
+    const r = await api(`/api/members/${id}/remind`, { method: 'POST', body: {} });
+    const labels = { reminder3d: 'Polite reminder with UPI link sent', expiryDay: 'Renewal alert sent', comeback: 'Comeback offer sent', wakeup: 'Check-in message sent' };
+    toast(labels[r.type] || 'Reminder sent');
+  } catch (err) { toast(err.message, false); }
+}
+
+async function removeMember(id) {
+  if (!confirm('Delete this member?')) return;
+  try {
+    await api(`/api/members/${id}`, { method: 'DELETE' });
+    toast('Member deleted');
+    loadMembers();
+  } catch (err) { toast(err.message, false); }
+}
+
+async function loadLeads() {
+  const leads = await api('/api/leads');
+  $('#leadEmpty').classList.toggle('hidden', leads.length > 0);
+  $('#leadRows').innerHTML = leads.map((l) => `
+    <tr class="border-t border-stone-100">
+      <td class="px-4 py-3 font-medium">${esc(l.name || '—')}</td>
+      <td class="px-4 py-3">${esc(l.phone)}</td>
+      <td class="px-4 py-3">${esc(l.goal || '—')}</td>
+      <td class="px-4 py-3">${esc(l.trialSlot || '—')}</td>
+      <td class="px-4 py-3 max-w-xs truncate">${esc(l.lastMessage || '')}</td>
+      <td class="px-4 py-3">
+        <select class="input !mt-0 !py-1 text-sm" onchange="setLeadStatus('${l.id}', this.value)">
+          ${[['new', 'New'], ['trial_booked', 'Trial booked'], ['converted', 'Converted'], ['lost', 'Lost']]
+            .map(([v, t]) => `<option value="${v}" ${l.status === v ? 'selected' : ''}>${t}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`).join('');
+}
+
+async function setLeadStatus(id, status) {
+  try { await api(`/api/leads/${id}`, { method: 'PATCH', body: { status } }); toast('Lead updated'); }
+  catch (err) { toast(err.message, false); }
+}
+
+async function loadSettings() {
+  const s = await api('/api/settings');
+  const f = $('#settingsForm').elements;
+  $('#gymName').textContent = s.gymName;
+  f.gymName.value = s.gymName;
+  f.upiLink.value = s.upiLink;
+  f.monthly.value = s.fees.monthly;
+  f.quarterly.value = s.fees.quarterly;
+  f.halfYearly.value = s.fees.halfYearly;
+  f.annual.value = s.fees.annual;
+  f.discountPercent.value = s.discountPercent;
+  f.trialSlots.value = s.trialSlots.join(', ');
+}
+
+$('#settingsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try {
+    await api('/api/settings', {
+      method: 'PUT',
+      body: {
+        gymName: f.gymName.value,
+        upiLink: f.upiLink.value,
+        discountPercent: f.discountPercent.value,
+        trialSlots: f.trialSlots.value.split(',').map((s) => s.trim()),
+        fees: { monthly: f.monthly.value, quarterly: f.quarterly.value, halfYearly: f.halfYearly.value, annual: f.annual.value },
+      },
+    });
+    toast('Settings saved');
+    loadSettings();
+  } catch (err) { toast(err.message, false); }
+});
+
+loadSettings();
+loadMembers();
+</script>
+</body>
+</html>
