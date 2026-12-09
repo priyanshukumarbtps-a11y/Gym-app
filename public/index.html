@@ -1,131 +1,298 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gym Admin</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    .tab { color: #57534e; }
-    .tab.active { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-    .btn { font-size: .8rem; padding: .4rem .7rem; border-radius: .5rem; border: 1px solid #d6d3d1; background: #fff; }
-    .btn:hover { background: #f5f5f4; }
-    .input { width: 100%; border: 1px solid #d6d3d1; border-radius: .5rem; padding: .5rem .7rem; margin-top: .25rem; }
-    .input:focus { outline: 2px solid #059669; outline-offset: 1px; }
-    .label { font-size: .85rem; color: #57534e; display: block; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Growth Suite · Gym Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#09090b; --emerald:#10b981; --gold:#d4af37; --line:rgba(255,255,255,.08); }
+  html { background: var(--bg); }
+  body {
+    font-family: Inter, system-ui, sans-serif; color: #e4e4e7; min-height: 100vh; background-color: var(--bg);
+    background-image:
+      radial-gradient(900px 500px at 0% -10%, rgba(16,185,129,.12), transparent 60%),
+      radial-gradient(800px 500px at 100% 0%, rgba(212,175,55,.09), transparent 60%);
+    background-attachment: fixed;
+  }
+  .serif { font-family: 'Instrument Serif', Georgia, serif; }
+  .glass {
+    background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02));
+    border: 1px solid var(--line); border-radius: 1.25rem;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 20px 50px -20px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .gold-text { background: linear-gradient(90deg,#f7e08a,#d4af37 55%,#a8862a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .glow-emerald { box-shadow: 0 0 0 1px rgba(16,185,129,.45), 0 0 22px -4px rgba(16,185,129,.55); }
+  .glow-gold { box-shadow: 0 0 0 1px rgba(212,175,55,.45), 0 0 22px -4px rgba(212,175,55,.45); }
+  .btn { font-size:.78rem; font-weight:500; padding:.45rem .8rem; border-radius:.6rem; border:1px solid var(--line); background:rgba(255,255,255,.04); color:#d4d4d8; transition: all .25s ease; white-space:nowrap; }
+  .btn:hover { background:rgba(255,255,255,.09); transform: translateY(-1px); }
+  .btn-emerald { color:#6ee7b7; border-color: rgba(16,185,129,.45); background: rgba(16,185,129,.12); }
+  .btn-emerald:hover { background: rgba(16,185,129,.22); box-shadow: 0 0 20px -2px rgba(16,185,129,.6); }
+  .btn-gold { color:#f5d77a; border-color: rgba(212,175,55,.45); background: rgba(212,175,55,.10); }
+  .btn-gold:hover { background: rgba(212,175,55,.20); box-shadow: 0 0 20px -2px rgba(212,175,55,.55); }
+  .btn-danger:hover { color:#fca5a5; border-color: rgba(248,113,113,.4); }
+  .field { width:100%; background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:.7rem; padding:.6rem .8rem; color:#f4f4f5; outline:none; transition: border-color .2s, box-shadow .2s; color-scheme: dark; }
+  .field:focus { border-color: rgba(16,185,129,.6); box-shadow: 0 0 0 3px rgba(16,185,129,.15); }
+  .label { font-size:.78rem; color:#a1a1aa; margin-bottom:.3rem; display:block; }
+  .pill { font-size:.7rem; padding:.2rem .6rem; border-radius:999px; border:1px solid var(--line); }
+  .chip-active { background: rgba(16,185,129,.15); color:#6ee7b7; border-color: rgba(16,185,129,.4); }
+  th { font-size:.72rem; font-weight:600; letter-spacing:.04em; color:#71717a; text-transform:uppercase; }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform:none; } }
+  @keyframes bubbleIn { from { opacity:0; transform: translateY(8px) scale(.98); } to { opacity:1; transform:none; } }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(16,185,129,.7); } 70% { box-shadow:0 0 0 8px rgba(16,185,129,0); } }
+  @keyframes dot { 0%,80%,100% { opacity:.2; } 40% { opacity:1; } }
+  .fade-up { animation: fadeUp .7s cubic-bezier(.2,.7,.2,1) both; }
+  .d1 { animation-delay:.06s } .d2 { animation-delay:.12s } .d3 { animation-delay:.18s } .d4 { animation-delay:.24s }
+  .bubble-in { animation: bubbleIn .35s ease-out both; }
+  .live-dot { animation: pulse 2s infinite; }
+  .typing span { display:inline-block; width:6px; height:6px; border-radius:50%; background:#a1a1aa; margin:0 2px; animation: dot 1.2s infinite; }
+  .typing span:nth-child(2){ animation-delay:.2s } .typing span:nth-child(3){ animation-delay:.4s }
+  .phone-chat::-webkit-scrollbar { width:0; }
+  @media print {
+    body * { visibility: hidden !important; }
+    #receipt, #receipt * { visibility: visible !important; }
+    #receipt { position: absolute; left: 0; top: 0; width: 100%; background: #fff !important; color: #111 !important; border: none !important; }
+    #receipt .gold-text { color:#8a6d1d !important; background:none !important; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
 </head>
-<body class="bg-stone-100 text-stone-800 min-h-screen font-sans">
+<body class="antialiased">
 
-<header class="bg-white border-b border-stone-200">
-  <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-    <h1 id="gymName" class="text-xl font-semibold tracking-tight">Gym Admin</h1>
-    <nav class="flex gap-1 bg-stone-100 rounded-lg p-1 text-sm">
-      <button id="tab-members" class="tab active px-3 py-1.5 rounded-md" onclick="showTab('members')">Members</button>
-      <button id="tab-leads" class="tab px-3 py-1.5 rounded-md" onclick="showTab('leads')">Leads</button>
-      <button id="tab-settings" class="tab px-3 py-1.5 rounded-md" onclick="showTab('settings')">Settings</button>
+<!-- NAV -->
+<header class="sticky top-0 z-40 backdrop-blur-xl bg-black/40 border-b border-white/5">
+  <div class="max-w-7xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center font-semibold text-black" style="background:linear-gradient(135deg,#f7e08a,#d4af37)">G</div>
+      <div class="min-w-0">
+        <p id="gymName" class="serif text-xl leading-none truncate">Growth Suite</p>
+        <p class="text-[11px] text-zinc-500 mt-1 flex items-center gap-1.5"><span class="live-dot inline-block w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Live · auto-sync</p>
+      </div>
+    </div>
+    <nav class="hidden md:flex gap-1 p-1 rounded-xl bg-white/5 border border-white/5 text-sm">
+      <button data-nav="overview" class="nav px-3.5 py-1.5 rounded-lg text-zinc-400 hover:text-white transition">Overview</button>
+      <button data-nav="members" class="nav px-3.5 py-1.5 rounded-lg text-zinc-400 hover:text-white transition">Members</button>
+      <button data-nav="demo" class="nav px-3.5 py-1.5 rounded-lg text-zinc-400 hover:text-white transition">WhatsApp AI</button>
+      <button data-nav="leads" class="nav px-3.5 py-1.5 rounded-lg text-zinc-400 hover:text-white transition">Leads</button>
+      <button data-nav="settings" class="nav px-3.5 py-1.5 rounded-lg text-zinc-400 hover:text-white transition">Settings</button>
     </nav>
+  </div>
+  <div class="md:hidden flex gap-1 px-5 pb-3 overflow-x-auto text-sm">
+    <button data-nav="overview" class="nav px-3 py-1.5 rounded-lg text-zinc-400 whitespace-nowrap">Overview</button>
+    <button data-nav="members" class="nav px-3 py-1.5 rounded-lg text-zinc-400 whitespace-nowrap">Members</button>
+    <button data-nav="demo" class="nav px-3 py-1.5 rounded-lg text-zinc-400 whitespace-nowrap">WhatsApp AI</button>
+    <button data-nav="leads" class="nav px-3 py-1.5 rounded-lg text-zinc-400 whitespace-nowrap">Leads</button>
+    <button data-nav="settings" class="nav px-3 py-1.5 rounded-lg text-zinc-400 whitespace-nowrap">Settings</button>
   </div>
 </header>
 
-<main class="max-w-6xl mx-auto px-4 py-6">
+<main class="max-w-7xl mx-auto px-5 py-8">
 
-  <!-- MEMBERS -->
-  <section id="view-members">
-    <div id="metrics" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"></div>
-
-    <div class="flex justify-between items-center mb-3">
-      <h2 class="font-semibold">Members</h2>
-      <button onclick="openModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded-lg">+ Add member</button>
-    </div>
-    <div class="bg-white rounded-xl border border-stone-200 overflow-x-auto">
-      <table class="w-full text-sm">
-        <thead class="text-left text-stone-500 bg-stone-50">
-          <tr>
-            <th class="px-4 py-3">Name</th>
-            <th class="px-4 py-3">Phone</th>
-            <th class="px-4 py-3">Expiry</th>
-            <th class="px-4 py-3">Last visit</th>
-            <th class="px-4 py-3">Status</th>
-            <th class="px-4 py-3 text-right">Actions</th>
-          </tr>
-        </thead>
-        <tbody id="memberRows"></tbody>
-      </table>
-      <p id="memberEmpty" class="hidden p-6 text-center text-stone-500 text-sm">No members yet. Click “Add member” to start.</p>
-    </div>
-  </section>
-
-  <!-- LEADS -->
-  <section id="view-leads" class="hidden">
-    <h2 class="font-semibold mb-3">Leads from WhatsApp</h2>
-    <div class="bg-white rounded-xl border border-stone-200 overflow-x-auto">
-      <table class="w-full text-sm">
-        <thead class="text-left text-stone-500 bg-stone-50">
-          <tr>
-            <th class="px-4 py-3">Name</th>
-            <th class="px-4 py-3">Phone</th>
-            <th class="px-4 py-3">Goal</th>
-            <th class="px-4 py-3">Trial slot</th>
-            <th class="px-4 py-3">Last message</th>
-            <th class="px-4 py-3">Stage</th>
-          </tr>
-        </thead>
-        <tbody id="leadRows"></tbody>
-      </table>
-      <p id="leadEmpty" class="hidden p-6 text-center text-stone-500 text-sm">No leads yet. Leads appear when someone messages your WhatsApp number.</p>
-    </div>
-  </section>
-
-  <!-- SETTINGS -->
-  <section id="view-settings" class="hidden">
-    <form id="settingsForm" class="bg-white rounded-xl border border-stone-200 p-6 max-w-2xl grid gap-4 md:grid-cols-2">
-      <label class="md:col-span-2"><span class="label">Gym name</span><input class="input" name="gymName" required></label>
-      <label class="md:col-span-2"><span class="label">UPI payment link</span><input class="input" name="upiLink" required></label>
-      <label><span class="label">Monthly fee (₹)</span><input type="number" class="input" name="monthly" min="0" required></label>
-      <label><span class="label">Quarterly fee (₹)</span><input type="number" class="input" name="quarterly" min="0" required></label>
-      <label><span class="label">Half-yearly fee (₹)</span><input type="number" class="input" name="halfYearly" min="0" required></label>
-      <label><span class="label">Annual fee (₹)</span><input type="number" class="input" name="annual" min="0" required></label>
-      <label><span class="label">Comeback discount (%)</span><input type="number" class="input" name="discountPercent" min="0" max="100" required></label>
-      <label><span class="label">Free trial slots (comma separated)</span><input class="input" name="trialSlots" required></label>
-      <div class="md:col-span-2 flex justify-end">
-        <button class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-5 py-2 rounded-lg">Save settings</button>
+  <!-- ============ OVERVIEW ============ -->
+  <section id="view-overview" class="view hidden">
+    <div class="fade-up mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="text-xs uppercase tracking-[.18em] text-zinc-500" id="todayLabel"></p>
+        <h1 class="serif text-4xl md:text-5xl mt-2">Your gym, <span class="gold-text italic">on autopilot.</span></h1>
       </div>
+      <button onclick="openMemberModal()" class="btn btn-gold px-4 py-2.5 text-sm">+ Add member</button>
+    </div>
+
+    <div class="grid grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
+      <div class="glass p-5 fade-up d1"><p class="text-xs text-zinc-400">Active members</p><p class="text-3xl font-semibold mt-2 counter" data-value="0">0</p></div>
+      <div class="glass p-5 fade-up d2 glow-emerald"><p class="text-xs text-zinc-400">Expiring in 3 days</p><p class="text-3xl font-semibold mt-2 text-emerald-300 counter" data-value="0">0</p></div>
+      <div class="glass p-5 fade-up d3"><p class="text-xs text-zinc-400">Expired members</p><p class="text-3xl font-semibold mt-2 text-rose-300 counter" data-value="0">0</p></div>
+      <div class="glass p-5 fade-up d1"><p class="text-xs text-zinc-400">New leads</p><p class="text-3xl font-semibold mt-2 text-sky-300 counter" data-value="0">0</p></div>
+      <div class="glass p-5 fade-up d2 glow-gold"><p class="text-xs text-zinc-400">Collected (est.)</p><p class="text-3xl font-semibold mt-2 gold-text counter-money" data-value="0">₹0</p></div>
+      <div class="glass p-5 fade-up d3"><p class="text-xs text-zinc-400">Pending renewals (est.)</p><p class="text-3xl font-semibold mt-2 text-amber-300 counter-money" data-value="0">₹0</p></div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="glass p-6 lg:col-span-2 fade-up d2">
+        <div class="flex items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 class="font-semibold">Collected fees vs pending renewals</h2>
+            <p class="text-xs text-zinc-500 mt-1">Estimate: members × monthly fee from Settings</p>
+          </div>
+          <span class="pill text-zinc-400">Live snapshot</span>
+        </div>
+        <div class="h-72"><canvas id="revenueChart"></canvas></div>
+      </div>
+      <div class="glass p-6 fade-up d3">
+        <h2 class="font-semibold mb-1">Needs attention today</h2>
+        <p class="text-xs text-zinc-500 mb-4">Members to contact before the next 10 AM run</p>
+        <div id="attention" class="space-y-3"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ MEMBERS ============ -->
+  <section id="view-members" class="view hidden">
+    <div class="fade-up flex flex-wrap items-end justify-between gap-4 mb-6">
+      <div>
+        <h1 class="serif text-4xl">Members</h1>
+        <p class="text-sm text-zinc-500 mt-1">Send reminders or preview a receipt in one click.</p>
+      </div>
+      <button onclick="openMemberModal()" class="btn btn-gold px-4 py-2.5 text-sm">+ Add member</button>
+    </div>
+    <div class="glass p-4 mb-4 flex flex-wrap items-center gap-3 fade-up d1">
+      <input id="search" class="field md:max-w-xs" placeholder="Search name or phone">
+      <div class="flex gap-2 flex-wrap" id="filters">
+        <button class="btn chip-active" data-filter="all">All</button>
+        <button class="btn" data-filter="active">Active</button>
+        <button class="btn" data-filter="expiring">Expiring</button>
+        <button class="btn" data-filter="expired">Expired</button>
+        <button class="btn" data-filter="paused">Paused / Left</button>
+      </div>
+    </div>
+    <div class="glass overflow-hidden fade-up d2">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-left bg-white/[.03]">
+            <tr><th class="px-5 py-3">Member</th><th class="px-5 py-3">Phone</th><th class="px-5 py-3">Expiry</th><th class="px-5 py-3">Last visit</th><th class="px-5 py-3">Status</th><th class="px-5 py-3 text-right">Actions</th></tr>
+          </thead>
+          <tbody id="memberRows" class="divide-y divide-white/5"></tbody>
+        </table>
+      </div>
+      <p id="memberEmpty" class="hidden p-10 text-center text-zinc-500 text-sm">No members match this view.</p>
+    </div>
+  </section>
+
+  <!-- ============ WHATSAPP AI DEMO ============ -->
+  <section id="view-demo" class="view hidden">
+    <div class="grid lg:grid-cols-2 gap-10 items-center">
+      <div class="fade-up">
+        <p class="text-xs uppercase tracking-[.18em] text-emerald-400">Live simulator</p>
+        <h1 class="serif text-4xl md:text-5xl mt-3 leading-tight">Watch your AI receptionist <span class="gold-text italic">sell for you.</span></h1>
+        <p class="text-zinc-400 mt-5 leading-relaxed">Pick a scenario to see how a lead is greeted, qualified by goal, booked into a free trial, and how automated fee reminders arrive with a UPI payment link. This preview runs locally with your live Settings and does not send real messages.</p>
+        <div class="grid gap-3 mt-8">
+          <button onclick="playDemo('greet')" class="glass p-4 text-left hover:border-emerald-500/40 transition group">
+            <p class="font-medium group-hover:text-emerald-300">1 · New lead → free trial</p>
+            <p class="text-xs text-zinc-500 mt-1">Greets, asks fitness goal, shares fees, books a slot</p>
+          </button>
+          <button onclick="playDemo('renewal')" class="glass p-4 text-left hover:border-amber-400/40 transition group">
+            <p class="font-medium group-hover:text-amber-300">2 · 3-day renewal reminder</p>
+            <p class="text-xs text-zinc-500 mt-1">Polite reminder with UPI payment link</p>
+          </button>
+          <button onclick="playDemo('comeback')" class="glass p-4 text-left hover:border-yellow-400/40 transition group">
+            <p class="font-medium group-hover:text-yellow-200">3 · Comeback offer</p>
+            <p class="text-xs text-zinc-500 mt-1">Win back an expired member with a discount</p>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-center fade-up d2">
+        <div class="relative w-[320px] h-[640px] rounded-[2.9rem] p-[10px] bg-gradient-to-b from-zinc-700 to-zinc-900 shadow-[0_40px_90px_-20px_rgba(16,185,129,.35)]">
+          <div class="absolute top-[18px] left-1/2 -translate-x-1/2 w-24 h-6 rounded-full bg-black z-10"></div>
+          <div class="relative h-full w-full rounded-[2.3rem] overflow-hidden bg-[#0b141a] flex flex-col">
+            <div class="px-4 pt-10 pb-3 bg-[#1f2c34] flex items-center gap-3 border-b border-white/5">
+              <div class="w-9 h-9 rounded-full flex items-center justify-center text-black font-semibold text-sm" style="background:linear-gradient(135deg,#f7e08a,#d4af37)">G</div>
+              <div class="min-w-0">
+                <p id="phoneName" class="text-sm font-medium truncate">Gym AI Receptionist</p>
+                <p class="text-[11px] text-emerald-400">online · replies instantly</p>
+              </div>
+            </div>
+            <div id="chat" class="phone-chat flex-1 overflow-y-auto p-3 space-y-2.5 text-[13px]"
+                 style="background-image: radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px); background-size: 16px 16px;"></div>
+            <div class="px-3 py-3 bg-[#1f2c34] flex items-center gap-2">
+              <div class="flex-1 rounded-full bg-[#2a3942] px-4 py-2 text-xs text-zinc-500">Type a message</div>
+              <div class="w-9 h-9 rounded-full bg-emerald-500 flex items-center justify-center text-black text-sm">➤</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LEADS ============ -->
+  <section id="view-leads" class="view hidden">
+    <div class="fade-up mb-6">
+      <h1 class="serif text-4xl">Leads</h1>
+      <p class="text-sm text-zinc-500 mt-1">Captured automatically from WhatsApp conversations.</p>
+    </div>
+    <div class="glass overflow-hidden fade-up d1">
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-left bg-white/[.03]">
+            <tr><th class="px-5 py-3">Name</th><th class="px-5 py-3">Phone</th><th class="px-5 py-3">Goal</th><th class="px-5 py-3">Trial slot</th><th class="px-5 py-3">Last message</th><th class="px-5 py-3">Stage</th></tr>
+          </thead>
+          <tbody id="leadRows" class="divide-y divide-white/5"></tbody>
+        </table>
+      </div>
+      <p id="leadEmpty" class="hidden p-10 text-center text-zinc-500 text-sm">No leads yet. They appear when someone messages your WhatsApp number.</p>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="view-settings" class="view hidden">
+    <div class="fade-up mb-6">
+      <h1 class="serif text-4xl">Settings</h1>
+      <p class="text-sm text-zinc-500 mt-1">These values power the AI replies, fee receipts, and reminders.</p>
+    </div>
+    <form id="settingsForm" class="glass p-6 md:p-8 max-w-3xl grid gap-5 md:grid-cols-2 fade-up d1">
+      <div class="md:col-span-2"><label class="label">Gym name</label><input class="field" name="gymName" required></div>
+      <div class="md:col-span-2"><label class="label">UPI payment link</label><input class="field" name="upiLink" required></div>
+      <div><label class="label">Monthly fee (₹)</label><input type="number" class="field" name="monthly" min="0" required></div>
+      <div><label class="label">Quarterly fee (₹)</label><input type="number" class="field" name="quarterly" min="0" required></div>
+      <div><label class="label">Half-yearly fee (₹)</label><input type="number" class="field" name="halfYearly" min="0" required></div>
+      <div><label class="label">Annual fee (₹)</label><input type="number" class="field" name="annual" min="0" required></div>
+      <div><label class="label">Comeback discount (%)</label><input type="number" class="field" name="discountPercent" min="0" max="100" required></div>
+      <div><label class="label">Free trial slots (comma separated)</label><input class="field" name="trialSlots" required></div>
+      <div class="md:col-span-2 flex justify-end"><button class="btn btn-gold px-6 py-2.5 text-sm">Save settings</button></div>
     </form>
   </section>
 </main>
 
-<!-- ADD / EDIT MEMBER MODAL -->
-<div id="modal" class="hidden fixed inset-0 bg-stone-900/40 flex items-center justify-center p-4 z-50">
-  <form id="memberForm" class="bg-white rounded-xl p-6 w-full max-w-md grid gap-3">
-    <h3 id="modalTitle" class="font-semibold text-lg">Add member</h3>
+<!-- MEMBER MODAL -->
+<div id="memberModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <form id="memberForm" class="glass w-full max-w-md p-6 grid gap-4 fade-up">
+    <h3 id="modalTitle" class="serif text-2xl">Add member</h3>
     <input type="hidden" name="id">
-    <label><span class="label">Name</span><input class="input" name="name" required></label>
-    <label><span class="label">Phone number (with country code or 10 digits)</span><input class="input" name="phone" required></label>
+    <div><label class="label">Full name</label><input class="field" name="name" required></div>
+    <div><label class="label">Phone (country code or 10 digits)</label><input class="field" name="phone" required></div>
     <div class="grid grid-cols-2 gap-3">
-      <label><span class="label">Plan expiry date</span><input type="date" class="input" name="expiry"></label>
-      <label><span class="label">Last visit date</span><input type="date" class="input" name="lastVisit"></label>
+      <div><label class="label">Plan expiry</label><input type="date" class="field" name="expiry"></div>
+      <div><label class="label">Last visit</label><input type="date" class="field" name="lastVisit"></div>
     </div>
-    <label><span class="label">Status</span>
-      <select class="input" name="status">
+    <div><label class="label">Status</label>
+      <select class="field" name="status">
         <option value="active">Active</option>
-        <option value="paused">Paused (no reminders)</option>
-        <option value="left">Left (no reminders)</option>
+        <option value="paused">Paused (no automatic messages)</option>
+        <option value="left">Left (no automatic messages)</option>
       </select>
-    </label>
-    <div class="flex justify-end gap-2 mt-2">
-      <button type="button" class="btn" onclick="closeModal()">Cancel</button>
-      <button class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-4 py-2 rounded-lg">Save member</button>
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" class="btn" onclick="closeModal('memberModal')">Cancel</button>
+      <button class="btn btn-emerald px-5 py-2 text-sm">Save member</button>
     </div>
   </form>
 </div>
 
-<div id="toast" class="hidden fixed bottom-4 right-4 px-4 py-3 rounded-lg text-white text-sm shadow-lg z-50"></div>
+<!-- RECEIPT MODAL -->
+<div id="receiptModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="w-full max-w-md fade-up">
+    <div id="receipt" class="rounded-2xl p-8 border border-[#d4af37]/40 bg-gradient-to-b from-[#16161a] to-[#0c0c0f] shadow-[0_30px_80px_-20px_rgba(212,175,55,.35)]"></div>
+    <div class="flex justify-end gap-2 mt-4">
+      <button class="btn" onclick="closeModal('receiptModal')">Close</button>
+      <button class="btn btn-gold px-5 py-2 text-sm" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-5 right-5 z-[60] px-4 py-3 rounded-xl text-sm glass"></div>
 
 <script>
+// ---------- Utilities ----------
 const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let members = [];
+const money = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function api(path, opts = {}) {
   const res = await fetch(path, {
@@ -133,182 +300,4 @@ async function api(path, opts = {}) {
     headers: { 'Content-Type': 'application/json' },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error || res.statusText);
-  return json;
-}
-
-function toast(msg, ok = true) {
-  const el = $('#toast');
-  el.textContent = msg;
-  el.className = `fixed bottom-4 right-4 px-4 py-3 rounded-lg text-white text-sm shadow-lg z-50 ${ok ? 'bg-stone-800' : 'bg-red-600'}`;
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => el.classList.add('hidden'), 3500);
-}
-
-function showTab(name) {
-  for (const t of ['members', 'leads', 'settings']) {
-    $(`#view-${t}`).classList.toggle('hidden', t !== name);
-    $(`#tab-${t}`).classList.toggle('active', t === name);
-  }
-  if (name === 'members') loadMembers();
-  if (name === 'leads') loadLeads();
-  if (name === 'settings') loadSettings();
-}
-
-async function loadMetrics() {
-  const m = await api('/api/metrics');
-  const cards = [
-    ['Active members', m.active, 'text-emerald-700'],
-    ['Expiring in 3 days', m.expiringIn3Days, 'text-amber-600'],
-    ['Expired members', m.expired, 'text-red-600'],
-    ['New leads', m.newLeads, 'text-sky-700'],
-  ];
-  $('#metrics').innerHTML = cards.map(([label, value, color]) => `
-    <div class="bg-white rounded-xl border border-stone-200 p-4">
-      <p class="text-sm text-stone-500">${label}</p>
-      <p class="text-3xl font-semibold mt-1 ${color}">${value}</p>
-    </div>`).join('');
-}
-
-function statusBadge(m) {
-  if (m.status === 'paused') return '<span class="px-2 py-0.5 rounded-full text-xs bg-stone-200 text-stone-700">Paused</span>';
-  if (m.status === 'left') return '<span class="px-2 py-0.5 rounded-full text-xs bg-stone-200 text-stone-700">Left</span>';
-  const map = {
-    active: ['bg-emerald-100 text-emerald-800', 'Active'],
-    expiring: ['bg-amber-100 text-amber-800', 'Expiring soon'],
-    expired: ['bg-red-100 text-red-800', 'Expired'],
-    none: ['bg-stone-100 text-stone-600', 'No plan date'],
-  };
-  const [cls, label] = map[m.expiryState];
-  return `<span class="px-2 py-0.5 rounded-full text-xs ${cls}">${label}</span>`;
-}
-
-async function loadMembers() {
-  members = await api('/api/members');
-  $('#memberEmpty').classList.toggle('hidden', members.length > 0);
-  $('#memberRows').innerHTML = members.map((m) => `
-    <tr class="border-t border-stone-100">
-      <td class="px-4 py-3 font-medium">${esc(m.name)}</td>
-      <td class="px-4 py-3">${esc(m.phone)}</td>
-      <td class="px-4 py-3">${esc(m.expiry || '—')}</td>
-      <td class="px-4 py-3">${esc(m.lastVisit || '—')}</td>
-      <td class="px-4 py-3">${statusBadge(m)}</td>
-      <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
-        <button class="btn text-emerald-700 font-medium" onclick="remind('${m.id}')">Send reminder</button>
-        <button class="btn" onclick="openModal('${m.id}')">Edit</button>
-        <button class="btn text-red-600" onclick="removeMember('${m.id}')">Delete</button>
-      </td>
-    </tr>`).join('');
-  loadMetrics();
-}
-
-function openModal(id) {
-  const form = $('#memberForm');
-  form.reset();
-  $('#modalTitle').textContent = id ? 'Edit member' : 'Add member';
-  if (id) {
-    const m = members.find((x) => x.id === id);
-    for (const k of ['id', 'name', 'phone', 'expiry', 'lastVisit', 'status']) form.elements[k].value = m[k] || '';
-  } else {
-    form.elements.status.value = 'active';
-  }
-  $('#modal').classList.remove('hidden');
-}
-function closeModal() { $('#modal').classList.add('hidden'); }
-
-$('#memberForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.target.elements;
-  const body = {
-    name: f.name.value, phone: f.phone.value, expiry: f.expiry.value || null,
-    lastVisit: f.lastVisit.value || null, status: f.status.value,
-  };
-  try {
-    if (f.id.value) await api(`/api/members/${f.id.value}`, { method: 'PUT', body });
-    else await api('/api/members', { method: 'POST', body });
-    closeModal();
-    toast('Member saved');
-    loadMembers();
-  } catch (err) { toast(err.message, false); }
-});
-
-async function remind(id) {
-  try {
-    const r = await api(`/api/members/${id}/remind`, { method: 'POST', body: {} });
-    const labels = { reminder3d: 'Polite reminder with UPI link sent', expiryDay: 'Renewal alert sent', comeback: 'Comeback offer sent', wakeup: 'Check-in message sent' };
-    toast(labels[r.type] || 'Reminder sent');
-  } catch (err) { toast(err.message, false); }
-}
-
-async function removeMember(id) {
-  if (!confirm('Delete this member?')) return;
-  try {
-    await api(`/api/members/${id}`, { method: 'DELETE' });
-    toast('Member deleted');
-    loadMembers();
-  } catch (err) { toast(err.message, false); }
-}
-
-async function loadLeads() {
-  const leads = await api('/api/leads');
-  $('#leadEmpty').classList.toggle('hidden', leads.length > 0);
-  $('#leadRows').innerHTML = leads.map((l) => `
-    <tr class="border-t border-stone-100">
-      <td class="px-4 py-3 font-medium">${esc(l.name || '—')}</td>
-      <td class="px-4 py-3">${esc(l.phone)}</td>
-      <td class="px-4 py-3">${esc(l.goal || '—')}</td>
-      <td class="px-4 py-3">${esc(l.trialSlot || '—')}</td>
-      <td class="px-4 py-3 max-w-xs truncate">${esc(l.lastMessage || '')}</td>
-      <td class="px-4 py-3">
-        <select class="input !mt-0 !py-1 text-sm" onchange="setLeadStatus('${l.id}', this.value)">
-          ${[['new', 'New'], ['trial_booked', 'Trial booked'], ['converted', 'Converted'], ['lost', 'Lost']]
-            .map(([v, t]) => `<option value="${v}" ${l.status === v ? 'selected' : ''}>${t}</option>`).join('')}
-        </select>
-      </td>
-    </tr>`).join('');
-}
-
-async function setLeadStatus(id, status) {
-  try { await api(`/api/leads/${id}`, { method: 'PATCH', body: { status } }); toast('Lead updated'); }
-  catch (err) { toast(err.message, false); }
-}
-
-async function loadSettings() {
-  const s = await api('/api/settings');
-  const f = $('#settingsForm').elements;
-  $('#gymName').textContent = s.gymName;
-  f.gymName.value = s.gymName;
-  f.upiLink.value = s.upiLink;
-  f.monthly.value = s.fees.monthly;
-  f.quarterly.value = s.fees.quarterly;
-  f.halfYearly.value = s.fees.halfYearly;
-  f.annual.value = s.fees.annual;
-  f.discountPercent.value = s.discountPercent;
-  f.trialSlots.value = s.trialSlots.join(', ');
-}
-
-$('#settingsForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.target.elements;
-  try {
-    await api('/api/settings', {
-      method: 'PUT',
-      body: {
-        gymName: f.gymName.value,
-        upiLink: f.upiLink.value,
-        discountPercent: f.discountPercent.value,
-        trialSlots: f.trialSlots.value.split(',').map((s) => s.trim()),
-        fees: { monthly: f.monthly.value, quarterly: f.quarterly.value, halfYearly: f.halfYearly.value, annual: f.annual.value },
-      },
-    });
-    toast('Settings saved');
-    loadSettings();
-  } catch (err) { toast(err.message, false); }
-});
-
-loadSettings();
-loadMembers();
-</script>
-</body>
-</html>
+  const json = await res.jso
