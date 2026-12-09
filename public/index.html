@@ -300,4 +300,376 @@ async function api(path, opts = {}) {
     headers: { 'Content-Type': 'application/json' },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
-  const json = await res.jso
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || res.statusText);
+  return json;
+}
+
+function toast(msg, ok = true) {
+  const el = $('#toast');
+  el.innerHTML = `<span class="${ok ? 'text-emerald-300' : 'text-rose-300'}">●</span> ${esc(msg)}`;
+  el.classList.remove('hidden');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+// Animated count-up for KPI numbers
+function countTo(el, to, fmt = (v) => Math.round(v).toLocaleString('en-IN')) {
+  const from = Number(el.dataset.value || 0);
+  el.dataset.value = to;
+  const start = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / 900);
+    const eased = 1 - Math.pow(1 - t, 3);
+    el.textContent = fmt(from + (to - from) * eased);
+    if (t < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// ---------- State & navigation ----------
+const state = { members: [], leads: [], settings: null, metrics: null, filter: 'all', search: '', chart: null, demoStarted: false };
+const VIEWS = ['overview', 'members', 'demo', 'leads', 'settings'];
+
+function showView(name) {
+  $$('.view').forEach((v) => v.classList.toggle('hidden', v.id !== `view-${name}`));
+  $$('.nav').forEach((b) => {
+    const on = b.dataset.nav === name;
+    b.classList.toggle('bg-white/10', on);
+    b.classList.toggle('text-white', on);
+    b.classList.toggle('text-zinc-400', !on);
+  });
+  if (name === 'overview') renderOverview();
+  if (name === 'members') renderMembers();
+  if (name === 'leads') loadLeads();
+  if (name === 'settings') renderSettingsForm();
+  if (name === 'demo') {
+    $('#phoneName').textContent = `${state.settings?.gymName || 'Gym'} · AI Receptionist`;
+    if (!state.demoStarted) { state.demoStarted = true; playDemo('greet'); }
+  }
+  history.replaceState(null, '', '#' + name);
+}
+$$('.nav').forEach((b) => b.addEventListener('click', () => showView(b.dataset.nav)));
+
+function closeModal(id) { $('#' + id).classList.add('hidden'); }
+
+// ---------- Data loading ----------
+async function loadAll() {
+  const [members, metrics, settings] = await Promise.all([
+    api('/api/members'), api('/api/metrics'), api('/api/settings'),
+  ]);
+  state.members = members; state.metrics = metrics; state.settings = settings;
+  $('#gymName').textContent = settings.gymName;
+  $('#todayLabel').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+// ---------- Overview ----------
+function renderOverview() {
+  const m = state.metrics; const s = state.settings;
+  const fee = s.fees.monthly;
+  const activeOk = state.members.filter((x) => x.status === 'active' && x.expiryState === 'active').length;
+  const expiring = state.members.filter((x) => x.status === 'active' && x.expiryState === 'expiring');
+  const expiredCount = state.members.filter((x) => x.status === 'active' && x.expiryState === 'expired').length;
+  const collected = activeOk * fee;
+  const pending = expiring.length * fee;
+
+  const counters = $$('#view-overview .counter');
+  [m.active, m.expiringIn3Days, m.expired, m.newLeads].forEach((v, i) => countTo(counters[i], v));
+  const money$ = $$('#view-overview .counter-money');
+  countTo(money$[0], collected, money);
+  countTo(money$[1], pending, money);
+
+  const data = [collected, pending, expiredCount * fee];
+  const labels = ['Collected (active)', 'Pending renewals (3 days)', 'Overdue (expired)'];
+  const colors = ['#10b981', '#d4af37', '#f43f5e'];
+  if (state.chart) {
+    state.chart.data.datasets[0].data = data;
+    state.chart.update();
+  } else if (window.Chart) {
+    state.chart = new Chart($('#revenueChart').getContext('2d'), {
+      type: 'bar',
+      data: { labels, datasets: [{ data, backgroundColor: colors.map((c) => c + '33'), borderColor: colors, borderWidth: 1.5, borderRadius: 12, borderSkipped: false, barPercentage: .55 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 1100, easing: 'easeOutQuart' },
+        plugins: {
+          legend: { display: false },
+          tooltip: { backgroundColor: '#18181b', borderColor: 'rgba(255,255,255,.1)', borderWidth: 1, padding: 12, callbacks: { label: (c) => ' ' + money(c.raw) } },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: '#a1a1aa' } },
+          y: { grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#71717a', callback: (v) => money(v) } },
+        },
+      },
+    });
+  }
+
+  const attention = [...expiring, ...state.members.filter((x) => x.status === 'active' && x.expiryState === 'expired')].slice(0, 5);
+  $('#attention').innerHTML = attention.length ? attention.map((x) => `
+    <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-white/[.03] border border-white/5">
+      <div class="min-w-0"><p class="text-sm font-medium truncate">${esc(x.name)}</p>
+        <p class="text-xs text-zinc-500">${x.expiryState === 'expired' ? 'Expired ' : 'Expires '}${esc(x.expiry)}</p></div>
+      <button class="btn btn-emerald" onclick="remind('${x.id}')">Remind</button>
+    </div>`).join('')
+    : '<p class="text-sm text-zinc-500">Everyone is on track. Nice work.</p>';
+}
+
+// ---------- Members ----------
+const STATUS_BADGE = {
+  active: ['border-emerald-500/40 text-emerald-300 bg-emerald-500/10', 'Active'],
+  expiring: ['border-amber-400/40 text-amber-200 bg-amber-400/10', 'Expiring soon'],
+  expired: ['border-rose-500/40 text-rose-300 bg-rose-500/10', 'Expired'],
+  none: ['border-zinc-600 text-zinc-400', 'No plan date'],
+};
+function badge(m) {
+  if (m.status !== 'active') return `<span class="pill border-zinc-600 text-zinc-400">${m.status === 'paused' ? 'Paused' : 'Left'}</span>`;
+  const [cls, label] = STATUS_BADGE[m.expiryState];
+  return `<span class="pill ${cls}">${label}</span>`;
+}
+
+function renderMembers() {
+  const q = state.search.trim().toLowerCase();
+  const list = state.members.filter((m) => {
+    if (q && !(m.name.toLowerCase().includes(q) || m.phone.includes(q))) return false;
+    if (state.filter === 'all') return true;
+    if (state.filter === 'paused') return m.status !== 'active';
+    return m.status === 'active' && m.expiryState === state.filter;
+  });
+  $('#memberEmpty').classList.toggle('hidden', list.length > 0);
+  $('#memberRows').innerHTML = list.map((m) => `
+    <tr class="hover:bg-white/[.03] transition">
+      <td class="px-5 py-4"><div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-xs font-semibold text-zinc-300">${esc(m.name.charAt(0).toUpperCase())}</div>
+        <span class="font-medium">${esc(m.name)}</span></div></td>
+      <td class="px-5 py-4 text-zinc-400">${esc(m.phone)}</td>
+      <td class="px-5 py-4 text-zinc-400">${esc(m.expiry || '—')}</td>
+      <td class="px-5 py-4 text-zinc-400">${esc(m.lastVisit || '—')}</td>
+      <td class="px-5 py-4">${badge(m)}</td>
+      <td class="px-5 py-4"><div class="flex justify-end gap-1.5">
+        <button class="btn btn-emerald" onclick="remind('${m.id}')">Send reminder</button>
+        <button class="btn btn-gold" onclick="openReceipt('${m.id}')">Receipt</button>
+        <button class="btn" onclick="openMemberModal('${m.id}')">Edit</button>
+        <button class="btn btn-danger" onclick="removeMember('${m.id}')">Delete</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+$('#search').addEventListener('input', (e) => { state.search = e.target.value; renderMembers(); });
+$$('#filters [data-filter]').forEach((b) => b.addEventListener('click', () => {
+  state.filter = b.dataset.filter;
+  $$('#filters [data-filter]').forEach((x) => x.classList.toggle('chip-active', x === b));
+  renderMembers();
+}));
+
+function openMemberModal(id) {
+  const form = $('#memberForm');
+  form.reset();
+  $('#modalTitle').textContent = id ? 'Edit member' : 'Add member';
+  if (id) {
+    const m = state.members.find((x) => x.id === id);
+    for (const k of ['id', 'name', 'phone', 'expiry', 'lastVisit', 'status']) form.elements[k].value = m[k] || '';
+  } else form.elements.status.value = 'active';
+  $('#memberModal').classList.remove('hidden');
+}
+
+$('#memberForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  const body = { name: f.name.value, phone: f.phone.value, expiry: f.expiry.value || null, lastVisit: f.lastVisit.value || null, status: f.status.value };
+  try {
+    if (f.id.value) await api(`/api/members/${f.id.value}`, { method: 'PUT', body });
+    else await api('/api/members', { method: 'POST', body });
+    closeModal('memberModal');
+    toast('Member saved');
+    await loadAll(); renderMembers(); renderOverview();
+  } catch (err) { toast(err.message, false); }
+});
+
+async function removeMember(id) {
+  if (!confirm('Delete this member?')) return;
+  try {
+    await api(`/api/members/${id}`, { method: 'DELETE' });
+    toast('Member deleted');
+    await loadAll(); renderMembers();
+  } catch (err) { toast(err.message, false); }
+}
+
+async function remind(id) {
+  const m = state.members.find((x) => x.id === id);
+  try {
+    const r = await api(`/api/members/${id}/remind`, { method: 'POST', body: {} });
+    const labels = { reminder3d: 'Polite reminder with UPI link sent', expiryDay: 'Renewal alert sent', comeback: 'Comeback offer sent', wakeup: 'Check-in message sent' };
+    toast(`${labels[r.type] || 'Reminder sent'}${m ? ' · ' + m.name : ''}`);
+  } catch (err) { toast(err.message, false); }
+}
+
+// ---------- Receipt ----------
+function openReceipt(id) {
+  const m = state.members.find((x) => x.id === id);
+  if (!m) return;
+  const s = state.settings;
+  const rno = 'RC-' + id.replace(/-/g, '').slice(0, 6).toUpperCase();
+  const today = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const row = (k, v) => `<div class="flex justify-between py-2.5 border-b border-white/5 text-sm"><span class="text-zinc-500">${k}</span><span class="text-zinc-200">${esc(v)}</span></div>`;
+  $('#receipt').innerHTML = `
+    <div class="flex justify-between items-start gap-4">
+      <div><p class="serif text-3xl gold-text">${esc(s.gymName)}</p><p class="text-[11px] tracking-widest uppercase text-zinc-500 mt-1">Membership fee receipt</p></div>
+      <div class="text-right text-xs text-zinc-400"><p>No. ${rno}</p><p class="mt-1">${today}</p></div>
+    </div>
+    <div class="my-6 h-px bg-gradient-to-r from-transparent via-[#d4af37]/70 to-transparent"></div>
+    ${row('Member', m.name)}
+    ${row('Phone', m.phone)}
+    ${row('Plan valid until', m.expiry || '—')}
+    ${row('Plan', 'Monthly membership')}
+    <div class="mt-6 rounded-xl p-5 border border-[#d4af37]/30 bg-[#d4af37]/[.06] flex justify-between items-center">
+      <span class="text-sm text-zinc-300">Amount</span>
+      <span class="serif text-3xl gold-text">${money(s.fees.monthly)}</span>
+    </div>
+    <p class="text-[11px] text-zinc-500 mt-5 leading-relaxed">Pay via UPI: ${esc(s.upiLink)}</p>
+    <p class="serif italic text-center text-zinc-400 mt-8">Thank you for training with us.</p>`;
+  $('#receiptModal').classList.remove('hidden');
+}
+
+// ---------- Leads ----------
+async function loadLeads() {
+  state.leads = await api('/api/leads');
+  $('#leadEmpty').classList.toggle('hidden', state.leads.length > 0);
+  const stages = [['new', 'New'], ['trial_booked', 'Trial booked'], ['converted', 'Converted'], ['lost', 'Lost']];
+  $('#leadRows').innerHTML = state.leads.map((l) => `
+    <tr class="hover:bg-white/[.03] transition">
+      <td class="px-5 py-4 font-medium">${esc(l.name || '—')}</td>
+      <td class="px-5 py-4 text-zinc-400">${esc(l.phone)}</td>
+      <td class="px-5 py-4 text-zinc-400">${esc(l.goal || '—')}</td>
+      <td class="px-5 py-4 text-zinc-400">${esc(l.trialSlot || '—')}</td>
+      <td class="px-5 py-4 text-zinc-500 max-w-xs truncate">${esc(l.lastMessage || '')}</td>
+      <td class="px-5 py-4"><select class="field !py-1.5 !text-xs w-36" onchange="setLeadStatus('${l.id}', this.value)">
+        ${stages.map(([v, t]) => `<option value="${v}" ${l.status === v ? 'selected' : ''}>${t}</option>`).join('')}
+      </select></td>
+    </tr>`).join('');
+}
+
+async function setLeadStatus(id, status) {
+  try { await api(`/api/leads/${id}`, { method: 'PATCH', body: { status } }); toast('Lead updated'); }
+  catch (err) { toast(err.message, false); }
+}
+
+// ---------- Settings ----------
+function renderSettingsForm() {
+  const s = state.settings; const f = $('#settingsForm').elements;
+  f.gymName.value = s.gymName; f.upiLink.value = s.upiLink;
+  f.monthly.value = s.fees.monthly; f.quarterly.value = s.fees.quarterly;
+  f.halfYearly.value = s.fees.halfYearly; f.annual.value = s.fees.annual;
+  f.discountPercent.value = s.discountPercent; f.trialSlots.value = s.trialSlots.join(', ');
+}
+
+$('#settingsForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try {
+    state.settings = await api('/api/settings', {
+      method: 'PUT',
+      body: {
+        gymName: f.gymName.value, upiLink: f.upiLink.value, discountPercent: f.discountPercent.value,
+        trialSlots: f.trialSlots.value.split(',').map((x) => x.trim()).filter(Boolean),
+        fees: { monthly: f.monthly.value, quarterly: f.quarterly.value, halfYearly: f.halfYearly.value, annual: f.annual.value },
+      },
+    });
+    $('#gymName').textContent = state.settings.gymName;
+    toast('Settings saved');
+    renderSettingsForm();
+  } catch (err) { toast(err.message, false); }
+});
+
+// ---------- Live WhatsApp AI demo (local simulation, no real messages sent) ----------
+const demo = { run: 0 };
+const dayLater = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+function demoScript(kind) {
+  const s = state.settings;
+  const g = s.gymName, f = s.fees, upi = s.upiLink, slots = s.trialSlots;
+  if (kind === 'renewal') return [
+    { from: 'tpl', text: `Hi Ravi! Your ${g} membership expires on ${dayLater(3)} (in 3 days). Renew now to keep your progress going.`, link: upi, label: 'Pay via UPI' },
+    { from: 'in', text: 'Haan, aaj hi pay kar deta hoon 👍' },
+    { from: 'out', text: 'Great, Ravi! Payment ke baad screenshot bhej dijiye, aapka plan update kar denge. Thank you 🙌' },
+  ];
+  if (kind === 'comeback') return [
+    { from: 'tpl', text: `Hi Neha, we miss you at ${g}! Rejoin this week and get ${s.discountPercent}% OFF your renewal.`, link: upi, label: 'Claim offer via UPI' },
+    { from: 'in', text: 'Offer kab tak hai?' },
+    { from: 'out', text: `This week only. Aap aaj rejoin karein toh ${s.discountPercent}% off milega. Monthly ${money(f.monthly)} ya Quarterly ${money(f.quarterly)}, kaunsa plan lenge?` },
+  ];
+  return [
+    { from: 'in', text: 'Hi, fees kya hai?' },
+    { from: 'out', text: `Hi! Welcome to ${g} 💪 Monthly ${money(f.monthly)} · Quarterly ${money(f.quarterly)} · Annual ${money(f.annual)}. Aapka goal kya hai: Weight loss ya Muscle gain?` },
+    { from: 'in', text: 'Muscle gain' },
+    { from: 'out', text: 'Perfect! Free trial ke liye kaunsa slot best rahega?', chips: slots },
+    { from: 'in', text: slots[1] || slots[0] },
+    { from: 'out', text: `Booked ✅ Free trial ${slots[1] || slots[0]} confirmed. Trainer aapka intro karenge. See you!` },
+    { from: 'card', text: 'Lead saved · Muscle gain · Trial booked' },
+  ];
+}
+
+function bubble(step) {
+  const box = $('#chat');
+  const row = document.createElement('div');
+  if (step.from === 'card') {
+    row.className = 'flex justify-center bubble-in';
+    row.innerHTML = `<span class="text-[11px] px-3 py-1 rounded-full bg-white/10 text-zinc-300 border border-white/10">${esc(step.text)}</span>`;
+  } else if (step.from === 'tpl') {
+    row.className = 'flex justify-end bubble-in';
+    row.innerHTML = `<div class="max-w-[82%] rounded-2xl rounded-tr-sm p-3 bg-[#005c4b] shadow-lg">
+      <p class="text-[10px] text-emerald-200/70 mb-1">Automated · Template</p>
+      <p class="leading-relaxed">${esc(step.text)}</p>
+      <div class="mt-2.5 rounded-lg bg-black/25 border border-[#d4af37]/40 px-3 py-2 text-[12px] text-[#f5d77a] flex justify-between gap-2"><span>💳 ${esc(step.label)}</span><span class="text-zinc-400 truncate max-w-[120px]">${esc(step.link)}</span></div>
+    </div>`;
+  } else if (step.from === 'out') {
+    row.className = 'flex justify-end bubble-in';
+    const chips = (step.chips || []).map((c) => `<span class="inline-block mt-1.5 mr-1 px-2.5 py-1 rounded-full text-[11px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">${esc(c)}</span>`).join('');
+    row.innerHTML = `<div class="max-w-[82%] rounded-2xl rounded-tr-sm p-3 bg-[#005c4b] shadow-lg"><p class="leading-relaxed">${esc(step.text)}</p>${chips}</div>`;
+  } else {
+    row.className = 'flex justify-start bubble-in';
+    row.innerHTML = `<div class="max-w-[82%] rounded-2xl rounded-tl-sm p-3 bg-[#1f2c34] shadow-lg"><p class="leading-relaxed">${esc(step.text)}</p></div>`;
+  }
+  box.appendChild(row);
+  box.scrollTop = box.scrollHeight;
+}
+
+function typing(on) {
+  let t = $('#typing');
+  if (on) {
+    if (t) return;
+    t = document.createElement('div');
+    t.id = 'typing';
+    t.className = 'flex justify-end bubble-in';
+    t.innerHTML = '<div class="rounded-2xl rounded-tr-sm px-4 py-3 bg-[#005c4b]"><span class="typing"><span></span><span></span><span></span></span></div>';
+    $('#chat').appendChild(t);
+    $('#chat').scrollTop = 1e6;
+  } else if (t) t.remove();
+}
+
+async function playDemo(kind) {
+  if (!state.settings) return;
+  const id = ++demo.run;
+  $('#chat').innerHTML = '';
+  for (const step of demoScript(kind)) {
+    if (id !== demo.run) return;
+    if (step.from === 'out') { typing(true); await sleep(1100); typing(false); }
+    else await sleep(step.from === 'in' ? 700 : 400);
+    if (id !== demo.run) return;
+    bubble(step);
+    await sleep(400);
+  }
+}
+
+// ---------- Boot ----------
+(async function init() {
+  try {
+    await loadAll();
+    const first = (location.hash || '#overview').slice(1);
+    showView(VIEWS.includes(first) ? first : 'overview');
+  } catch (err) {
+    toast(err.message, false);
+  }
+})();
+</script>
+</body>
+</html>
